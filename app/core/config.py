@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     API_ACCESS_KEY: str
     RATE_LIMIT_REQUESTS: int = 10
     RATE_LIMIT_WINDOW_SECONDS: int = 60
+    USAGE_DB_PATH: str = "usage.db"
 
     model_config = SettingsConfigDict(
         env_file=".env",

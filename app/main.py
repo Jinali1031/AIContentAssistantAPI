@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from app.core.config import settings
 from app.routes.ai import router as ai_router
+from app.routes.usage import usage_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -19,3 +20,4 @@ def health_check():
 
 
 app.include_router(ai_router)
+app.include_router(usage_router)
