@@ -62,6 +62,36 @@ Content-Type: application/json
 
 The `/health` endpoint remains publicly accessible and does not require authentication.
 
+## Rate Limiting
+
+The AI endpoints are protected by an IP-based rate limiter to help prevent
+excessive requests.
+
+Default configuration:
+
+- Maximum requests: 10
+- Time window: 60 seconds
+- Exceeded limit: HTTP 429 Too Many Requests
+- Retry information: `Retry-After` response header
+
+Configure the limits using environment variables in your `.env` file:
+
+```env
+RATE_LIMIT_REQUESTS=10
+RATE_LIMIT_WINDOW_SECONDS=60
+```
+
+The rate limiter applies to all `/ai` endpoints. The `/health` endpoint
+is public and is not rate-limited.
+
+**Implementation note:** This project currently uses an in-memory,
+per-process rate limiter. Limits are not shared between multiple
+application workers or server instances. For a production deployment
+with multiple workers or instances, use shared storage such as Redis.
+
+The limit is based on client IP address, not individual API keys or
+users. Clients sharing an IP address also share the same limit.
+
 ## Tech Stack
 
 - Python 3.11

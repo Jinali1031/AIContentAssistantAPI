@@ -1,5 +1,6 @@
 from unittest.mock import patch
 from openai import OpenAIError
+from app.core.config import settings
 
 
 def test_health_check(client):
@@ -169,5 +170,64 @@ def test_ai_endpoint_accepts_valid_api_key(client):
 
 def test_health_endpoint_does_not_require_api_key(unauthenticated_client):
     response = unauthenticated_client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "healthy"
+
+
+def test_ai_endpoint_allows_requests_within_rate_limit(client):
+    with patch(
+        "app.routes.ai.generate_ai_response",
+        return_value="Python is a programming language.",
+    ):
+        for _ in range(settings.RATE_LIMIT_REQUESTS):
+            response = client.post(
+                "/ai/generate",
+                json={
+                    "prompt": "Write a short introduction about Python.",
+                },
+            )
+            assert response.status_code == 200
+
+
+def test_ai_endpoint_blocks_requests_over_rate_limit(client):
+    with patch(
+        "app.routes.ai.generate_ai_response",
+        return_value="Python is a programming language.",
+    ):
+        for _ in range(settings.RATE_LIMIT_REQUESTS):
+            response = client.post(
+                "/ai/generate",
+                json={
+                    "prompt": "Write a short introduction about Python.",
+                },
+            )
+            assert response.status_code == 200
+
+        response = client.post(
+            "/ai/generate",
+            json={
+                "prompt": "Write a short introduction about Python.",
+            },
+        )
+    assert response.status_code == 429
+    assert response.json()["detail"] == (
+        "Rate limit exceeded. Try again later."
+    )
+    assert "Retry-After" in response.headers
+
+
+def test_health_endpoint_works_after_rate_limit_is_exceeded(client):
+    with patch(
+        "app.routes.ai.generate_ai_response",
+        return_value="Python is a programming language.",
+    ):
+        for _ in range(settings.RATE_LIMIT_REQUESTS + 1):
+            client.post(
+                "/ai/generate",
+                json={
+                    "prompt": "Write a short introduction about Python.",
+                },
+            )
+    response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "healthy"

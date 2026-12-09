@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from openai import OpenAIError
 from app.core.security import verify_api_key
+from app.core.rate_limit import rate_limit
 from app.schemas.ai import (
     GenerateRequest,
     TextRequest,
@@ -13,7 +14,10 @@ from app.services.ai_service import generate_ai_response
 router = APIRouter(
     prefix="/ai",
     tags=["AI"],
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(rate_limit),
+    ],
 )
 
 
