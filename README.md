@@ -17,6 +17,51 @@ This project provides endpoints for generating content, summarizing text, improv
 - Automated tests with mocked AI responses
 - Interactive API documentation with Swagger UI
 
+## Authentication
+
+All `/ai` endpoints require an API access key.
+
+The API key must be provided using the `X-API-Key` HTTP header.
+
+### Configure API Access Key
+
+Add the following setting to your local `.env` file:
+
+```env
+API_ACCESS_KEY=your-secure-api-key
+```
+
+Generate a secure key using:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Never commit your `.env` file or share your API access key publicly.
+
+### Example Request
+
+```http
+POST /ai/generate
+X-API-Key: your-secure-api-key
+Content-Type: application/json
+```
+
+```json
+{
+  "prompt": "Write a short introduction about Python."
+}
+```
+
+### Authentication Responses
+
+| Status Code | Description |
+|---|---|
+| 200 | Authentication successful |
+| 401 | Missing or invalid API key |
+
+The `/health` endpoint remains publicly accessible and does not require authentication.
+
 ## Tech Stack
 
 - Python 3.11

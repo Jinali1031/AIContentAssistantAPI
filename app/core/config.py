@@ -6,6 +6,7 @@ class Settings(BaseSettings):
     APP_VERSION: str = "1.0.0"
     OPENAI_API_KEY: str
     OPENAI_MODEL: str = "gpt-4.1-mini"
+    API_ACCESS_KEY: str
 
     model_config = SettingsConfigDict(
         env_file=".env",

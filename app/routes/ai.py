@@ -1,5 +1,6 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from openai import OpenAIError
+from app.core.security import verify_api_key
 from app.schemas.ai import (
     GenerateRequest,
     TextRequest,
@@ -9,7 +10,11 @@ from app.schemas.ai import (
 )
 from app.services.ai_service import generate_ai_response
 
-router = APIRouter(prefix="/ai", tags=["AI"])
+router = APIRouter(
+    prefix="/ai",
+    tags=["AI"],
+    dependencies=[Depends(verify_api_key)],
+)
 
 
 def run_ai_request(

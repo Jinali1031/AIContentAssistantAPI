@@ -125,3 +125,49 @@ def test_extract_requires_fields(mock_ai, client):
     )
     assert response.status_code == 422
     mock_ai.assert_not_called()
+
+
+def test_ai_endpoint_rejects_missing_api_key(unauthenticated_client):
+    response = unauthenticated_client.post(
+        "/ai/generate",
+        json={
+            "prompt": "Write a short introduction about Python.",
+        },
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or missing API key."
+
+
+def test_ai_endpoint_rejects_invalid_api_key(unauthenticated_client):
+    response = unauthenticated_client.post(
+        "/ai/generate",
+        headers={"X-API-Key": "invalid-api-key"},
+        json={
+            "prompt": "Write a short introduction about Python.",
+        },
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or missing API key."
+
+
+def test_ai_endpoint_accepts_valid_api_key(client):
+    from unittest.mock import patch
+
+    with patch(
+        "app.routes.ai.generate_ai_response",
+        return_value="Python is a programming language.",
+    ):
+        response = client.post(
+            "/ai/generate",
+            json={
+                "prompt": "Write a short introduction about Python.",
+            },
+        )
+    assert response.status_code == 200
+    assert response.json()["result"] == "Python is a programming language."
+
+
+def test_health_endpoint_does_not_require_api_key(unauthenticated_client):
+    response = unauthenticated_client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "healthy"
