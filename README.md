@@ -92,6 +92,56 @@ with multiple workers or instances, use shared storage such as Redis.
 The limit is based on client IP address, not individual API keys or
 users. Clients sharing an IP address also share the same limit.
 
+## Usage Tracking
+
+Successful AI requests are recorded in a local SQLite database to track API
+usage and token consumption.
+
+- Stored fields: `endpoint`, `model`, `input_tokens`, `output_tokens`,
+  `total_tokens`, and UTC timestamp (`created_at`).
+- User prompts and generated content are **not** stored.
+- Failed AI requests (such as upstream errors or validation errors) are **not**
+  recorded.
+
+### Usage Database Configuration
+
+Configure the SQLite database file path with `USAGE_DB_PATH` in your `.env`
+file:
+
+```env
+USAGE_DB_PATH=usage.db
+```
+
+- Default value: `usage.db`
+- The SQLite database file and `usage_records` table are created automatically.
+- Local database files (`*.db`, `*.sqlite3`) are excluded from Git via
+  `.gitignore`.
+
+### Usage Summary Endpoint
+
+- **Method:** `GET`
+- **Path:** `/usage`
+- **Authentication:** Requires `X-API-Key` header
+- **Rate Limiting:** Does not consume the AI request rate limit
+
+Example request:
+
+```http
+GET /usage
+X-API-Key: your-secure-api-key
+```
+
+Example response:
+
+```json
+{
+  "total_requests": 25,
+  "total_input_tokens": 4500,
+  "total_output_tokens": 2100,
+  "total_tokens": 6600
+}
+```
+
 ## Tech Stack
 
 - Python 3.11
@@ -163,6 +213,7 @@ APP_NAME=AI Content Assistant API
 APP_VERSION=1.0.0
 OPENAI_API_KEY=your-openai-api-key
 OPENAI_MODEL=gpt-4.1-mini
+USAGE_DB_PATH=usage.db
 ```
 
 Replace the placeholder with your own API key.
@@ -197,6 +248,7 @@ Health check:
 | POST | `/ai/rewrite` | Improve writing |
 | POST | `/ai/change-tone` | Change writing tone |
 | POST | `/ai/extract` | Extract information |
+| GET | `/usage` | Aggregated AI usage and token consumption summary |
 
 ## Example Request
 
@@ -241,6 +293,7 @@ Latest verified result: **11 tests passed**.
 - Rate limiting is not implemented.
 - Live OpenAI API behavior requires a valid API key.
 - API usage and costs depend on the configured OpenAI model and requests.
+- Usage tracking currently uses local SQLite storage, which is suitable for a single-instance application; production multi-instance deployments would need shared storage.
 
 ## Purpose
 

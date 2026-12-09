@@ -25,3 +25,12 @@ def reset_rate_limits():
     reset_rate_limit_store()
     yield
     reset_rate_limit_store()
+
+
+@pytest.fixture(autouse=True)
+def isolate_usage_db(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        settings,
+        "USAGE_DB_PATH",
+        str(tmp_path / "usage_test.db"),
+    )

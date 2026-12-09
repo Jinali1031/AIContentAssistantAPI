@@ -1,6 +1,17 @@
 from unittest.mock import patch
 from openai import OpenAIError
 from app.core.config import settings
+from app.services.ai_service import AIServiceResult
+
+
+def _mock_result(content: str) -> AIServiceResult:
+    return AIServiceResult(
+        content=content,
+        model="gpt-4.1-mini",
+        input_tokens=10,
+        output_tokens=5,
+        total_tokens=15,
+    )
 
 
 def test_health_check(client):
@@ -14,7 +25,7 @@ def test_health_check(client):
 
 @patch("app.routes.ai.generate_ai_response")
 def test_generate_content(mock_ai, client):
-    mock_ai.return_value = "Generated article content"
+    mock_ai.return_value = _mock_result("Generated article content")
     response = client.post(
         "/ai/generate",
         json={"prompt": "Write an article about Python"},
@@ -25,7 +36,7 @@ def test_generate_content(mock_ai, client):
 
 @patch("app.routes.ai.generate_ai_response")
 def test_summarize_text(mock_ai, client):
-    mock_ai.return_value = "Short summary"
+    mock_ai.return_value = _mock_result("Short summary")
     response = client.post(
         "/ai/summarize",
         json={"text": "This is a sufficiently long text to summarize."},
@@ -36,7 +47,7 @@ def test_summarize_text(mock_ai, client):
 
 @patch("app.routes.ai.generate_ai_response")
 def test_rewrite_text(mock_ai, client):
-    mock_ai.return_value = "Improved text"
+    mock_ai.return_value = _mock_result("Improved text")
     response = client.post(
         "/ai/rewrite",
         json={"text": "this sentence needs better grammar and clarity."},
@@ -47,7 +58,7 @@ def test_rewrite_text(mock_ai, client):
 
 @patch("app.routes.ai.generate_ai_response")
 def test_change_tone(mock_ai, client):
-    mock_ai.return_value = "Dear Sir, I hope you are doing well."
+    mock_ai.return_value = _mock_result("Dear Sir, I hope you are doing well.")
     response = client.post(
         "/ai/change-tone",
         json={
@@ -63,7 +74,7 @@ def test_change_tone(mock_ai, client):
 
 @patch("app.routes.ai.generate_ai_response")
 def test_extract_information(mock_ai, client):
-    mock_ai.return_value = "Name: John, Age: 30"
+    mock_ai.return_value = _mock_result("Name: John, Age: 30")
     response = client.post(
         "/ai/extract",
         json={
@@ -156,7 +167,7 @@ def test_ai_endpoint_accepts_valid_api_key(client):
 
     with patch(
         "app.routes.ai.generate_ai_response",
-        return_value="Python is a programming language.",
+        return_value=_mock_result("Python is a programming language."),
     ):
         response = client.post(
             "/ai/generate",
@@ -177,7 +188,7 @@ def test_health_endpoint_does_not_require_api_key(unauthenticated_client):
 def test_ai_endpoint_allows_requests_within_rate_limit(client):
     with patch(
         "app.routes.ai.generate_ai_response",
-        return_value="Python is a programming language.",
+        return_value=_mock_result("Python is a programming language."),
     ):
         for _ in range(settings.RATE_LIMIT_REQUESTS):
             response = client.post(
@@ -192,7 +203,7 @@ def test_ai_endpoint_allows_requests_within_rate_limit(client):
 def test_ai_endpoint_blocks_requests_over_rate_limit(client):
     with patch(
         "app.routes.ai.generate_ai_response",
-        return_value="Python is a programming language.",
+        return_value=_mock_result("Python is a programming language."),
     ):
         for _ in range(settings.RATE_LIMIT_REQUESTS):
             response = client.post(
@@ -219,7 +230,7 @@ def test_ai_endpoint_blocks_requests_over_rate_limit(client):
 def test_health_endpoint_works_after_rate_limit_is_exceeded(client):
     with patch(
         "app.routes.ai.generate_ai_response",
-        return_value="Python is a programming language.",
+        return_value=_mock_result("Python is a programming language."),
     ):
         for _ in range(settings.RATE_LIMIT_REQUESTS + 1):
             client.post(
