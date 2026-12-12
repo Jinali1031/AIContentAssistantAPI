@@ -10,6 +10,7 @@ from app.schemas.ai import (
     AIResponse,
 )
 from app.services.ai_service import generate_ai_response
+from app.services.pricing_service import calculate_cost
 from app.services.usage_service import record_usage
 
 router = APIRouter(
@@ -40,12 +41,20 @@ def run_ai_request(
             detail="AI service failed to generate a response.",
         )
 
+    cost = calculate_cost(
+        model=result.model,
+        input_tokens=result.input_tokens,
+        output_tokens=result.output_tokens,
+    )
     record_usage(
         endpoint=endpoint,
         model=result.model,
         input_tokens=result.input_tokens,
         output_tokens=result.output_tokens,
         total_tokens=result.total_tokens,
+        input_cost_usd=cost.input_cost_usd if cost else None,
+        output_cost_usd=cost.output_cost_usd if cost else None,
+        total_cost_usd=cost.total_cost_usd if cost else None,
     )
     return AIResponse(result=result.content)
 
