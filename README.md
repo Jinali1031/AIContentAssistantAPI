@@ -98,10 +98,38 @@ Successful AI requests are recorded in a local SQLite database to track API
 usage and token consumption.
 
 - Stored fields: `endpoint`, `model`, `input_tokens`, `output_tokens`,
-  `total_tokens`, and UTC timestamp (`created_at`).
+  `total_tokens`, UTC timestamp (`created_at`), and estimated USD costs
+  (`input_cost_usd`, `output_cost_usd`, `total_cost_usd`).
 - User prompts and generated content are **not** stored.
 - Failed AI requests (such as upstream errors or validation errors) are **not**
   recorded.
+- Cost estimates are calculated using `Decimal` arithmetic and stored at the
+  time each request succeeds so later pricing updates do not rewrite historical
+  records.
+- Cost totals cover **priced records only**. Historical records with `NULL`
+  costs and requests for unconfigured models still count toward
+  `total_requests`, token totals, and `unpriced_requests`.
+- When a summary or analytics group has no priced records (`priced_requests` is
+  `0`), `total_input_cost_usd`, `total_output_cost_usd`, and `total_cost_usd`
+  are returned as `null`.
+
+### Model Pricing Configuration
+
+Configure per-model pricing in USD per 1 million input and output tokens via
+`MODEL_PRICING` (as a JSON object using decimal strings):
+
+```env
+MODEL_PRICING={"gpt-4.1-mini":{"input_per_million":"0.40","output_per_million":"1.60"}}
+```
+
+- By default, `gpt-4.1-mini` is configured with `"0.40"` USD per 1M input
+  tokens and `"1.60"` USD per 1M output tokens.
+- Model matching is **exact**—dated model snapshots (such as
+  `gpt-4.1-mini-2025-04-14`) do not automatically inherit base model pricing and
+  must have their own explicit entries in `MODEL_PRICING` if you want costs
+  calculated for them.
+- Requests for unconfigured models still succeed and record token counts with
+  `null` costs.
 
 ### Usage Database Configuration
 
@@ -138,7 +166,98 @@ Example response:
   "total_requests": 25,
   "total_input_tokens": 4500,
   "total_output_tokens": 2100,
-  "total_tokens": 6600
+  "total_tokens": 6600,
+  "priced_requests": 25,
+  "unpriced_requests": 0,
+  "total_input_cost_usd": "0.00180000",
+  "total_output_cost_usd": "0.00336000",
+  "total_cost_usd": "0.00516000"
+}
+```
+
+### Usage Analytics Endpoint
+
+- **Method:** `GET`
+- **Path:** `/analytics/usage`
+- **Authentication:** Requires `X-API-Key` header
+- **Rate Limiting:** Does not consume the AI request rate limit
+
+Example request:
+
+```http
+GET /analytics/usage
+X-API-Key: your-secure-api-key
+```
+
+Example response showing `overall`, `by_model`, `by_endpoint`, and `daily` (UTC `YYYY-MM-DD`) sections:
+
+```json
+{
+  "overall": {
+    "total_requests": 25,
+    "total_input_tokens": 4500,
+    "total_output_tokens": 2100,
+    "total_tokens": 6600,
+    "priced_requests": 24,
+    "unpriced_requests": 1,
+    "total_input_cost_usd": "0.00172000",
+    "total_output_cost_usd": "0.00320000",
+    "total_cost_usd": "0.00492000"
+  },
+  "by_model": [
+    {
+      "model": "custom-unpriced-model",
+      "total_requests": 1,
+      "total_input_tokens": 200,
+      "total_output_tokens": 100,
+      "total_tokens": 300,
+      "priced_requests": 0,
+      "unpriced_requests": 1,
+      "total_input_cost_usd": null,
+      "total_output_cost_usd": null,
+      "total_cost_usd": null
+    },
+    {
+      "model": "gpt-4.1-mini",
+      "total_requests": 24,
+      "total_input_tokens": 4300,
+      "total_output_tokens": 2000,
+      "total_tokens": 6300,
+      "priced_requests": 24,
+      "unpriced_requests": 0,
+      "total_input_cost_usd": "0.00172000",
+      "total_output_cost_usd": "0.00320000",
+      "total_cost_usd": "0.00492000"
+    }
+  ],
+  "by_endpoint": [
+    {
+      "endpoint": "/ai/generate",
+      "total_requests": 25,
+      "total_input_tokens": 4500,
+      "total_output_tokens": 2100,
+      "total_tokens": 6600,
+      "priced_requests": 24,
+      "unpriced_requests": 1,
+      "total_input_cost_usd": "0.00172000",
+      "total_output_cost_usd": "0.00320000",
+      "total_cost_usd": "0.00492000"
+    }
+  ],
+  "daily": [
+    {
+      "date": "2026-12-09",
+      "total_requests": 25,
+      "total_input_tokens": 4500,
+      "total_output_tokens": 2100,
+      "total_tokens": 6600,
+      "priced_requests": 24,
+      "unpriced_requests": 1,
+      "total_input_cost_usd": "0.00172000",
+      "total_output_cost_usd": "0.00320000",
+      "total_cost_usd": "0.00492000"
+    }
+  ]
 }
 ```
 
@@ -214,6 +333,8 @@ APP_VERSION=1.0.0
 OPENAI_API_KEY=your-openai-api-key
 OPENAI_MODEL=gpt-4.1-mini
 USAGE_DB_PATH=usage.db
+# Optional JSON override for exact-match model pricing (USD per 1M tokens):
+# MODEL_PRICING={"gpt-4.1-mini":{"input_per_million":"0.40","output_per_million":"1.60"}}
 ```
 
 Replace the placeholder with your own API key.
@@ -249,6 +370,7 @@ Health check:
 | POST | `/ai/change-tone` | Change writing tone |
 | POST | `/ai/extract` | Extract information |
 | GET | `/usage` | Aggregated AI usage and token consumption summary |
+| GET | `/analytics/usage` | Overall, per-model, per-endpoint, and daily UTC usage analytics |
 
 ## Example Request
 

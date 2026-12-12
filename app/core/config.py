@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,6 +11,14 @@ class Settings(BaseSettings):
     RATE_LIMIT_REQUESTS: int = 10
     RATE_LIMIT_WINDOW_SECONDS: int = 60
     USAGE_DB_PATH: str = "usage.db"
+    MODEL_PRICING: dict[str, dict[str, str]] = Field(
+        default_factory=lambda: {
+            "gpt-4.1-mini": {
+                "input_per_million": "0.40",
+                "output_per_million": "1.60",
+            }
+        }
+    )
 
     model_config = SettingsConfigDict(
         env_file=".env",
